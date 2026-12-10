@@ -81,6 +81,9 @@ The integration creates sensor entities for every station and module that the Ne
 
 * Each station and each module becomes a device
 * Each device gets the sensors that its data supports (for example pressure, temperature, humidity, wind and rain)
+* Each station and each module group also gets averaged sensors, for example "Average Outdoor module Temperature"
+* Modules that report `reachable: false` are left out of the average
+* Wind and gust angles get no average sensor, because an average of angles is wrong
 * Entity names are generated automatically
 
 ---

@@ -8,7 +8,7 @@ from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, Sen
 from homeassistant.const import PERCENTAGE, UnitOfLength, UnitOfPressure, UnitOfSpeed, UnitOfTemperature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers.entity import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, ATTRIBUTION
@@ -37,6 +37,46 @@ MODULE_METRICS = (
 )
 
 
+MODULE_TYPE_NAMES = {
+    "NAMain": "Station",
+    "NAModule1": "Outdoor module",
+    "NAModule2": "Wind gauge",
+    "NAModule3": "Rain gauge",
+    "NAModule4": "Indoor module",
+}
+
+# Angles are not averaged: the mean of 350 degrees and 10 degrees is not 180.
+NON_AVERAGE_KEYS = {"wind_angle", "gust_angle"}
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _collect_values(stations: dict, group: str, source_key: str) -> list[float]:
+    """Return all values of one metric inside one group of stations or modules."""
+    values: list[float] = []
+    for station in stations.values():
+        if group == "station":
+            if station.get("reachable") is False:
+                continue
+            value = (station.get("dashboard_data") or {}).get(source_key)
+            if _is_number(value):
+                values.append(value)
+            continue
+
+        for module in station.get("modules") or []:
+            if module.get("type") != group:
+                continue
+            if module.get("reachable") is False:
+                continue
+            value = (module.get("dashboard_data") or {}).get(source_key)
+            if _is_number(value):
+                values.append(value)
+
+    return values
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> None:
     coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
     entities = []
@@ -59,6 +99,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             for description in MODULE_METRICS:
                 if description.source_key in mdash:
                     entities.append(NetatmoMetricSensor(coordinator, entry.entry_id, "module", mod_id, parent_name, description))
+
+    group_metrics = [("station", STATION_METRICS)]
+    module_types = {
+        module.get("type")
+        for station in stations.values()
+        for module in station.get("modules") or []
+        if module.get("type")
+    }
+    for module_type in sorted(module_types):
+        group_metrics.append((module_type, MODULE_METRICS))
+
+    for group, metrics in group_metrics:
+        group_name = f"Average {MODULE_TYPE_NAMES.get(group, group)}"
+        for description in metrics:
+            if description.key in NON_AVERAGE_KEYS:
+                continue
+            if _collect_values(stations, group, description.source_key):
+                entities.append(
+                    NetatmoAverageSensor(coordinator, entry.entry_id, group, group_name, description)
+                )
 
     async_add_entities(entities)
 
@@ -110,4 +170,54 @@ class NetatmoMetricSensor(CoordinatorEntity, SensorEntity):
             "source": "cloud_weather_sensors_api",
             "scope": self._scope,
             "parent_id": self._parent_id,
+        }
+
+
+class NetatmoAverageSensor(CoordinatorEntity, SensorEntity):
+    """Sensor that averages one metric over all stations or modules of a group."""
+
+    entity_description: NetatmoMetricDescription
+    _attr_attribution = ATTRIBUTION
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator, entry_id: str, group: str, group_name: str, description: NetatmoMetricDescription) -> None:
+        super().__init__(coordinator)
+        self._group = group
+        self._group_name = group_name
+        self._entry_id = entry_id
+        self.entity_description = description
+        self._attr_unique_id = f"{entry_id}_average_{group}_{description.key}".lower()
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return DeviceInfo(
+            identifiers={(DOMAIN, f"{self._entry_id}_average_{self._group}")},
+            name=self._group_name,
+            manufacturer="Netatmo",
+            entry_type=DeviceEntryType.SERVICE,
+        )
+
+    def _values(self) -> list[float]:
+        data = self.coordinator.data or {}
+        return _collect_values(data.get("stations") or {}, self._group, self.entity_description.source_key)
+
+    @property
+    def native_value(self) -> Any:
+        values = self._values()
+        if not values:
+            return None
+        return round(sum(values) / len(values), 2)
+
+    @property
+    def available(self) -> bool:
+        return super().available and bool(self._values())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        values = self._values()
+        return {
+            "source": "cloud_weather_sensors_api",
+            "scope": "average",
+            "group": self._group,
+            "sample_count": len(values),
         }
