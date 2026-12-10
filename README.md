@@ -1,6 +1,6 @@
 # Cloud Weather Sensors
 
-The **Cloud Weather Sensors** integration allows you to use data from nearby Netatmo weather stations in Home Assistant.
+The **Cloud Weather Sensors** integration allows you to use data from the Netatmo weather stations in your account in Home Assistant.
 
 > This is **not** an official Netatmo integration.
 
@@ -8,9 +8,9 @@ The **Cloud Weather Sensors** integration allows you to use data from nearby Net
 
 ## Supported features
 
-* Retrieve data from one or more nearby weather stations
+* Retrieve data from the weather stations of your Netatmo account
 * Create multiple sensor entities per station
-* Automatic grouping of sensors
+* Group the sensors by station and module
 
 ---
 
@@ -37,16 +37,8 @@ Before setting up the integration, you need to create Netatmo API credentials.
 6. Note the following values:
 
    * `client_id`
-   * `access_token`
+   * `client_secret`
    * `refresh_token`
-
----
-
-### Select weather stations
-
-1. Go to https://weathermap.netatmo.com/
-2. Browse the map
-3. Identify stations near your location
 
 ---
 
@@ -78,24 +70,24 @@ Before setting up the integration, you need to create Netatmo API credentials.
 4. Enter your credentials:
 
    * `client_id`
-   * `access_token`
+   * `client_secret`
    * `refresh_token`
 
 ---
 
 ## Entities
 
-The integration creates sensor entities based on the selected weather stations.
+The integration creates sensor entities for every station and module that the Netatmo API returns for your account. You do not select stations in Home Assistant.
 
-* Up to 4 groups per station are created
-* Each group contains multiple sensor entities
+* Each station and each module becomes a device
+* Each device gets the sensors that its data supports (for example pressure, temperature, humidity, wind and rain)
 * Entity names are generated automatically
 
 ---
 
 ## Notes
 
-* Data quality depends on the selected weather stations
+* Data quality depends on the stations in your Netatmo account
 * Using multiple stations may improve accuracy
 * Netatmo API rate limits may apply
 

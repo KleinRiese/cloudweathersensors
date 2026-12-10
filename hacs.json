@@ -2,9 +2,5 @@
   "name": "Cloud Weather Sensors",
   "content_in_root": false,
   "render_readme": true,
-  "homeassistant": "2026.1.0",
-  "iot_class": "cloud_polling",
-  "domains": [
-    "cloud_weather_sensors"
-  ]
+  "homeassistant": "2026.1.0"
 }

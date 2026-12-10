@@ -6,7 +6,9 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
     DOMAIN,
@@ -21,8 +23,9 @@ from .netatmo_api import NetatmoApiClient, NetatmoAuthError, NetatmoCommError
 _LOGGER = logging.getLogger(__name__)
 
 
-async def _validate_input(data: dict[str, Any]) -> None:
+async def _validate_input(hass: HomeAssistant, data: dict[str, Any]) -> None:
     api = NetatmoApiClient(
+        session=async_get_clientsession(hass),
         client_id=data[CONF_CLIENT_ID],
         client_secret=data[CONF_CLIENT_SECRET],
         refresh_token=data[CONF_REFRESH_TOKEN],
@@ -44,7 +47,7 @@ class NetatmoFavoritesConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             try:
-                await _validate_input(user_input)
+                await _validate_input(self.hass, user_input)
             except NetatmoAuthError:
                 errors["base"] = "auth"
             except NetatmoCommError:
@@ -65,7 +68,7 @@ class NetatmoFavoritesConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
-                await _validate_input(user_input)
+                await _validate_input(self.hass, user_input)
             except NetatmoAuthError:
                 errors["base"] = "auth"
             except NetatmoCommError:

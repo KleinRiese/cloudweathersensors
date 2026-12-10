@@ -95,7 +95,9 @@ class NetatmoMetricSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
-        data = self.coordinator.data
+        if not super().available:
+            return False
+        data = self.coordinator.data or {}
         if self._scope == "station":
             parent = data.get("stations", {}).get(self._parent_id) or {}
         else:
