@@ -1,7 +1,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, SensorEntityDescription, SensorStateClass
@@ -21,20 +21,20 @@ class NetatmoMetricDescription(SensorEntityDescription):
 
 
 STATION_METRICS = (
-    NetatmoMetricDescription(key="pressure", source_key="Pressure", name="Pressure", native_unit_of_measurement=UnitOfPressure.HPA, device_class=SensorDeviceClass.PRESSURE, state_class=SensorStateClass.MEASUREMENT),
-    NetatmoMetricDescription(key="absolute_pressure", source_key="AbsolutePressure", name="Absolute pressure", native_unit_of_measurement=UnitOfPressure.HPA, device_class=SensorDeviceClass.PRESSURE, state_class=SensorStateClass.MEASUREMENT),
+    NetatmoMetricDescription(key="pressure", translation_key="pressure", source_key="Pressure", name="Pressure", native_unit_of_measurement=UnitOfPressure.HPA, device_class=SensorDeviceClass.PRESSURE, state_class=SensorStateClass.MEASUREMENT),
+    NetatmoMetricDescription(key="absolute_pressure", translation_key="absolute_pressure", source_key="AbsolutePressure", name="Absolute pressure", native_unit_of_measurement=UnitOfPressure.HPA, device_class=SensorDeviceClass.PRESSURE, state_class=SensorStateClass.MEASUREMENT),
 )
 
 MODULE_METRICS = (
-    NetatmoMetricDescription(key="temperature", source_key="Temperature", name="Temperature", native_unit_of_measurement=UnitOfTemperature.CELSIUS, device_class=SensorDeviceClass.TEMPERATURE, state_class=SensorStateClass.MEASUREMENT),
-    NetatmoMetricDescription(key="humidity", source_key="Humidity", name="Humidity", native_unit_of_measurement=PERCENTAGE, device_class=SensorDeviceClass.HUMIDITY, state_class=SensorStateClass.MEASUREMENT),
-    NetatmoMetricDescription(key="wind_strength", source_key="WindStrength", name="Wind strength", native_unit_of_measurement=UnitOfSpeed.KILOMETERS_PER_HOUR, state_class=SensorStateClass.MEASUREMENT, icon="mdi:weather-windy"),
-    NetatmoMetricDescription(key="wind_angle", source_key="WindAngle", name="Wind angle", native_unit_of_measurement="°", icon="mdi:compass"),
-    NetatmoMetricDescription(key="gust_strength", source_key="GustStrength", name="Gust strength", native_unit_of_measurement=UnitOfSpeed.KILOMETERS_PER_HOUR, state_class=SensorStateClass.MEASUREMENT, icon="mdi:weather-windy-variant"),
-    NetatmoMetricDescription(key="gust_angle", source_key="GustAngle", name="Gust angle", native_unit_of_measurement="°", icon="mdi:compass-rose"),
-    NetatmoMetricDescription(key="rain", source_key="Rain", name="Rain", native_unit_of_measurement=UnitOfLength.MILLIMETERS, state_class=SensorStateClass.MEASUREMENT, icon="mdi:weather-rainy"),
-    NetatmoMetricDescription(key="rain_1h", source_key="sum_rain_1", name="Rain 1h", native_unit_of_measurement=UnitOfLength.MILLIMETERS, state_class=SensorStateClass.TOTAL, icon="mdi:weather-pouring"),
-    NetatmoMetricDescription(key="rain_24h", source_key="sum_rain_24", name="Rain 24h", native_unit_of_measurement=UnitOfLength.MILLIMETERS, state_class=SensorStateClass.TOTAL, icon="mdi:weather-pouring"),
+    NetatmoMetricDescription(key="temperature", translation_key="temperature", source_key="Temperature", name="Temperature", native_unit_of_measurement=UnitOfTemperature.CELSIUS, device_class=SensorDeviceClass.TEMPERATURE, state_class=SensorStateClass.MEASUREMENT),
+    NetatmoMetricDescription(key="humidity", translation_key="humidity", source_key="Humidity", name="Humidity", native_unit_of_measurement=PERCENTAGE, device_class=SensorDeviceClass.HUMIDITY, state_class=SensorStateClass.MEASUREMENT),
+    NetatmoMetricDescription(key="wind_strength", translation_key="wind_strength", source_key="WindStrength", name="Wind strength", native_unit_of_measurement=UnitOfSpeed.KILOMETERS_PER_HOUR, state_class=SensorStateClass.MEASUREMENT, icon="mdi:weather-windy"),
+    NetatmoMetricDescription(key="wind_angle", translation_key="wind_angle", source_key="WindAngle", name="Wind angle", native_unit_of_measurement="°", icon="mdi:compass"),
+    NetatmoMetricDescription(key="gust_strength", translation_key="gust_strength", source_key="GustStrength", name="Gust strength", native_unit_of_measurement=UnitOfSpeed.KILOMETERS_PER_HOUR, state_class=SensorStateClass.MEASUREMENT, icon="mdi:weather-windy-variant"),
+    NetatmoMetricDescription(key="gust_angle", translation_key="gust_angle", source_key="GustAngle", name="Gust angle", native_unit_of_measurement="°", icon="mdi:compass-rose"),
+    NetatmoMetricDescription(key="rain", translation_key="rain", source_key="Rain", name="Rain", native_unit_of_measurement=UnitOfLength.MILLIMETERS, state_class=SensorStateClass.MEASUREMENT, icon="mdi:weather-rainy"),
+    NetatmoMetricDescription(key="rain_1h", translation_key="rain_1h", source_key="sum_rain_1", name="Rain 1h", native_unit_of_measurement=UnitOfLength.MILLIMETERS, state_class=SensorStateClass.TOTAL, icon="mdi:weather-pouring"),
+    NetatmoMetricDescription(key="rain_24h", translation_key="rain_24h", source_key="sum_rain_24", name="Rain 24h", native_unit_of_measurement=UnitOfLength.MILLIMETERS, state_class=SensorStateClass.TOTAL, icon="mdi:weather-pouring"),
 )
 
 
@@ -111,7 +111,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
                         station_id,
                         station_id,
                         station_name,
-                        description.name,
                         description,
                     )
                 )
@@ -125,7 +124,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             for description in MODULE_METRICS:
                 if description.source_key in mdash:
                     # All modules of a station live on the station device, so the
-                    # entity name carries the module name to keep names unique.
+                    # translated name carries the module name to keep names unique.
                     entities.append(
                         NetatmoMetricSensor(
                             coordinator,
@@ -134,8 +133,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
                             mod_id,
                             station_id,
                             station_name,
-                            f"{mod_name} {description.name}",
-                            description,
+                            replace(description, translation_key=f"{description.key}_module"),
+                            {"module": mod_name},
                         )
                     )
 
@@ -178,8 +177,8 @@ class NetatmoMetricSensor(CoordinatorEntity, SensorEntity):
         source_id: str,
         device_id: str,
         device_name: str,
-        entity_name: str,
         description: NetatmoMetricDescription,
+        placeholders: dict[str, str] | None = None,
     ) -> None:
         super().__init__(coordinator)
         self._scope = scope
@@ -188,7 +187,8 @@ class NetatmoMetricSensor(CoordinatorEntity, SensorEntity):
         self._device_name = device_name
         self.entity_description = description
         self._attr_unique_id = f"{entry_id}_{scope}_{source_id}_{description.key}".lower()
-        self._attr_name = entity_name
+        if placeholders:
+            self._attr_translation_placeholders = placeholders
 
     @property
     def device_info(self) -> DeviceInfo:

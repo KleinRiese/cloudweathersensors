@@ -40,5 +40,69 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "pressure": {
+        "name": "Pressure"
+      },
+      "absolute_pressure": {
+        "name": "Absolute pressure"
+      },
+      "temperature": {
+        "name": "Temperature"
+      },
+      "humidity": {
+        "name": "Humidity"
+      },
+      "wind_strength": {
+        "name": "Wind strength"
+      },
+      "wind_angle": {
+        "name": "Wind angle"
+      },
+      "gust_strength": {
+        "name": "Gust strength"
+      },
+      "gust_angle": {
+        "name": "Gust angle"
+      },
+      "rain": {
+        "name": "Rain"
+      },
+      "rain_1h": {
+        "name": "Rain 1 h"
+      },
+      "rain_24h": {
+        "name": "Rain 24 h"
+      },
+      "temperature_module": {
+        "name": "{module} Temperature"
+      },
+      "humidity_module": {
+        "name": "{module} Humidity"
+      },
+      "wind_strength_module": {
+        "name": "{module} Wind strength"
+      },
+      "wind_angle_module": {
+        "name": "{module} Wind angle"
+      },
+      "gust_strength_module": {
+        "name": "{module} Gust strength"
+      },
+      "gust_angle_module": {
+        "name": "{module} Gust angle"
+      },
+      "rain_module": {
+        "name": "{module} Rain"
+      },
+      "rain_1h_module": {
+        "name": "{module} Rain 1 h"
+      },
+      "rain_24h_module": {
+        "name": "{module} Rain 24 h"
+      }
+    }
   }
 }

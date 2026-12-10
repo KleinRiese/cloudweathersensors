@@ -40,5 +40,69 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "pressure": {
+        "name": "Luftdruck"
+      },
+      "absolute_pressure": {
+        "name": "Absoluter Luftdruck"
+      },
+      "temperature": {
+        "name": "Temperatur"
+      },
+      "humidity": {
+        "name": "Luftfeuchtigkeit"
+      },
+      "wind_strength": {
+        "name": "Windgeschwindigkeit"
+      },
+      "wind_angle": {
+        "name": "Windrichtung"
+      },
+      "gust_strength": {
+        "name": "Böengeschwindigkeit"
+      },
+      "gust_angle": {
+        "name": "Böenrichtung"
+      },
+      "rain": {
+        "name": "Regen"
+      },
+      "rain_1h": {
+        "name": "Regen (1 h)"
+      },
+      "rain_24h": {
+        "name": "Regen (24 h)"
+      },
+      "temperature_module": {
+        "name": "{module} Temperatur"
+      },
+      "humidity_module": {
+        "name": "{module} Luftfeuchtigkeit"
+      },
+      "wind_strength_module": {
+        "name": "{module} Windgeschwindigkeit"
+      },
+      "wind_angle_module": {
+        "name": "{module} Windrichtung"
+      },
+      "gust_strength_module": {
+        "name": "{module} Böengeschwindigkeit"
+      },
+      "gust_angle_module": {
+        "name": "{module} Böenrichtung"
+      },
+      "rain_module": {
+        "name": "{module} Regen"
+      },
+      "rain_1h_module": {
+        "name": "{module} Regen (1 h)"
+      },
+      "rain_24h_module": {
+        "name": "{module} Regen (24 h)"
+      }
+    }
   }
 }
