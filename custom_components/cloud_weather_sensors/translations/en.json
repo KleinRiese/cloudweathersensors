@@ -1,0 +1,44 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Cloud Weather Sensors",
+        "description": "Enter your Netatmo API credentials from dev.netatmo.com.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret",
+          "refresh_token": "Refresh Token"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate Netatmo",
+        "description": "Enter your current Netatmo credentials.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret",
+          "refresh_token": "Refresh Token"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to Netatmo.",
+      "auth": "Authentication failed. Check your credentials and the refresh token.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "single_instance_allowed": "This integration is already set up.",
+      "reauth_successful": "Reauthentication successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "description": "Change how often Home Assistant asks Netatmo for new data.",
+        "data": {
+          "scan_interval": "Update interval (seconds)"
+        }
+      }
+    }
+  }
+}

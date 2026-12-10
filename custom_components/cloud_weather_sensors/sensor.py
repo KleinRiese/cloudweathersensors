@@ -8,6 +8,7 @@ from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, Sen
 from homeassistant.const import PERCENTAGE, UnitOfLength, UnitOfPressure, UnitOfSpeed, UnitOfTemperature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -47,6 +48,21 @@ MODULE_TYPE_NAMES = {
 
 # Angles are not averaged: the mean of 350 degrees and 10 degrees is not 180.
 NON_AVERAGE_KEYS = {"wind_angle", "gust_angle"}
+
+
+def _async_prune_stale_devices(hass: HomeAssistant, entry: ConfigEntry, known_ids: set[str]) -> None:
+    """Remove devices of this entry that no sensor uses any more.
+
+    Home Assistant keeps a device as long as its config entry exists, so old
+    devices (for example one device per module before the modules moved onto
+    the station device) stay in the registry with no entities.
+    """
+    registry = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+        ids = {identifier for domain, identifier in device.identifiers if domain == DOMAIN}
+        if ids & known_ids:
+            continue
+        registry.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
 
 
 def _is_number(value: Any) -> bool:
@@ -142,6 +158,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
                 entities.append(
                     NetatmoAverageSensor(coordinator, entry.entry_id, group, group_name, description)
                 )
+
+    known_ids = set(stations) | {f"{entry.entry_id}_average_{group}" for group, _ in group_metrics}
+    _async_prune_stale_devices(hass, entry, known_ids)
 
     async_add_entities(entities)
 
