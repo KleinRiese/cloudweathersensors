@@ -1,6 +1,6 @@
 # Cloud Weather Sensors
 
-The **Cloud Weather Sensors** integration allows you to use data from the Netatmo weather stations in your account in Home Assistant.
+The **Cloud Weather Sensors** integration allows you to use data from public Netatmo weather stations in your account in Home Assistant.
 
 > This is **not** an official Netatmo integration.
 
