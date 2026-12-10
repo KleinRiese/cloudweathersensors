@@ -102,7 +102,36 @@
       },
       "rain_24h_module": {
         "name": "{module} Regen (24 h)"
+      },
+      "group_station": {
+        "name": "Station"
+      },
+      "group_namain": {
+        "name": "Hauptstation"
+      },
+      "group_namodule1": {
+        "name": "Außenmodul"
+      },
+      "group_namodule2": {
+        "name": "Windmesser"
+      },
+      "group_namodule3": {
+        "name": "Regenmesser"
+      },
+      "group_namodule4": {
+        "name": "Innenmodul"
       }
+    }
+  },
+  "device": {
+    "aggregate_average": {
+      "name": "Durchschnitt"
+    },
+    "aggregate_max": {
+      "name": "Maximum"
+    },
+    "aggregate_min": {
+      "name": "Minimum"
     }
   }
 }

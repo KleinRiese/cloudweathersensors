@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, ATTRIBUTION
@@ -46,8 +47,25 @@ MODULE_TYPE_NAMES = {
     "NAModule4": "Indoor module",
 }
 
-# Angles are not averaged: the mean of 350 degrees and 10 degrees is not 180.
+# Angles are not aggregated: the mean of 350 degrees and 10 degrees is not 180.
 NON_AVERAGE_KEYS = {"wind_angle", "gust_angle"}
+
+# One device per aggregation, each device holds the values of all groups.
+# Name, translation key: (aggregation, fallback name, device translation key).
+AGGREGATIONS = (
+    ("average", "Average", "aggregate_average"),
+    ("max", "Maximum", "aggregate_max"),
+    ("min", "Minimum", "aggregate_min"),
+)
+
+GROUP_TRANSLATION_KEYS = {
+    "station": "group_station",
+    "NAMain": "group_namain",
+    "NAModule1": "group_namodule1",
+    "NAModule2": "group_namodule2",
+    "NAModule3": "group_namodule3",
+    "NAModule4": "group_namodule4",
+}
 
 
 def _async_prune_stale_devices(hass: HomeAssistant, entry: ConfigEntry, known_ids: set[str]) -> None:
@@ -63,6 +81,16 @@ def _async_prune_stale_devices(hass: HomeAssistant, entry: ConfigEntry, known_id
         if ids & known_ids:
             continue
         registry.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+
+
+def _group_label(translations: dict[str, str], group: str) -> str:
+    """Return the translated name of a station or module group."""
+    key = GROUP_TRANSLATION_KEYS.get(group)
+    if key:
+        label = translations.get(f"component.{DOMAIN}.entity.sensor.{key}.name")
+        if label:
+            return label
+    return MODULE_TYPE_NAMES.get(group, group)
 
 
 def _is_number(value: Any) -> bool:
@@ -148,17 +176,32 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     for module_type in sorted(module_types):
         group_metrics.append((module_type, MODULE_METRICS))
 
+    translations = await async_get_translations(hass, hass.config.language, "entity", {DOMAIN})
+
     for group, metrics in group_metrics:
-        group_name = f"Average {MODULE_TYPE_NAMES.get(group, group)}"
+        group_label = _group_label(translations, group)
         for description in metrics:
             if description.key in NON_AVERAGE_KEYS:
                 continue
-            if _collect_values(stations, group, description.source_key):
+            if not _collect_values(stations, group, description.source_key):
+                continue
+            for aggregation, device_name, device_key in AGGREGATIONS:
                 entities.append(
-                    NetatmoAverageSensor(coordinator, entry.entry_id, group, group_name, description)
+                    NetatmoAggregateSensor(
+                        coordinator,
+                        entry.entry_id,
+                        aggregation,
+                        device_name,
+                        device_key,
+                        group,
+                        group_label,
+                        description,
+                    )
                 )
 
-    known_ids = set(stations) | {f"{entry.entry_id}_average_{group}" for group, _ in group_metrics}
+    known_ids = set(stations) | {
+        f"{entry.entry_id}_aggregate_{aggregation}" for aggregation, _, _ in AGGREGATIONS
+    }
     _async_prune_stale_devices(hass, entry, known_ids)
 
     async_add_entities(entities)
@@ -224,26 +267,43 @@ class NetatmoMetricSensor(CoordinatorEntity, SensorEntity):
         }
 
 
-class NetatmoAverageSensor(CoordinatorEntity, SensorEntity):
-    """Sensor that averages one metric over all stations or modules of a group."""
+class NetatmoAggregateSensor(CoordinatorEntity, SensorEntity):
+    """Sensor that aggregates one metric over all stations or modules of a group."""
 
     entity_description: NetatmoMetricDescription
     _attr_attribution = ATTRIBUTION
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator, entry_id: str, group: str, group_name: str, description: NetatmoMetricDescription) -> None:
+    def __init__(
+        self,
+        coordinator,
+        entry_id: str,
+        aggregation: str,
+        device_name: str,
+        device_key: str,
+        group: str,
+        group_label: str,
+        description: NetatmoMetricDescription,
+    ) -> None:
         super().__init__(coordinator)
+        self._aggregation = aggregation
         self._group = group
-        self._group_name = group_name
+        self._device_name = device_name
+        self._device_key = device_key
         self._entry_id = entry_id
-        self.entity_description = description
-        self._attr_unique_id = f"{entry_id}_average_{group}_{description.key}".lower()
+        # The aggregate devices share one name pattern with the module sensors:
+        # "{module} Temperature" becomes "Outdoor module Temperature" or
+        # "Outdoor module Temperatur".
+        self.entity_description = replace(description, translation_key=f"{description.key}_module")
+        self._attr_translation_placeholders = {"module": group_label}
+        self._attr_unique_id = f"{entry_id}_{aggregation}_{group}_{description.key}".lower()
 
     @property
     def device_info(self) -> DeviceInfo:
         return DeviceInfo(
-            identifiers={(DOMAIN, f"{self._entry_id}_average_{self._group}")},
-            name=self._group_name,
+            identifiers={(DOMAIN, f"{self._entry_id}_aggregate_{self._aggregation}")},
+            name=self._device_name,
+            translation_key=self._device_key,
             manufacturer="Netatmo",
             entry_type=DeviceEntryType.SERVICE,
         )
@@ -257,6 +317,10 @@ class NetatmoAverageSensor(CoordinatorEntity, SensorEntity):
         values = self._values()
         if not values:
             return None
+        if self._aggregation == "max":
+            return round(float(max(values)), 2)
+        if self._aggregation == "min":
+            return round(float(min(values)), 2)
         return round(sum(values) / len(values), 2)
 
     @property
@@ -268,7 +332,7 @@ class NetatmoAverageSensor(CoordinatorEntity, SensorEntity):
         values = self._values()
         return {
             "source": "cloud_weather_sensors_api",
-            "scope": "average",
+            "scope": self._aggregation,
             "group": self._group,
             "sample_count": len(values),
         }
