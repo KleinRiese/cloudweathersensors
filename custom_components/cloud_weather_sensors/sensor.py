@@ -87,18 +87,41 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         station_name = station.get("station_name") or station_id
         for description in STATION_METRICS:
             if description.source_key in dash:
-                entities.append(NetatmoMetricSensor(coordinator, entry.entry_id, "station", station_id, station_name, description))
+                entities.append(
+                    NetatmoMetricSensor(
+                        coordinator,
+                        entry.entry_id,
+                        "station",
+                        station_id,
+                        station_id,
+                        station_name,
+                        description.name,
+                        description,
+                    )
+                )
 
         for mod in station.get("modules") or []:
             mod_id = mod.get("_id")
             if not mod_id:
                 continue
-            mod_name = mod.get("module_name") or mod.get("type") or mod_id
-            parent_name = f"{station_name} / {mod_name}"
+            mod_name = mod.get("module_name") or MODULE_TYPE_NAMES.get(mod.get("type"), mod.get("type")) or mod_id
             mdash = mod.get("dashboard_data") or {}
             for description in MODULE_METRICS:
                 if description.source_key in mdash:
-                    entities.append(NetatmoMetricSensor(coordinator, entry.entry_id, "module", mod_id, parent_name, description))
+                    # All modules of a station live on the station device, so the
+                    # entity name carries the module name to keep names unique.
+                    entities.append(
+                        NetatmoMetricSensor(
+                            coordinator,
+                            entry.entry_id,
+                            "module",
+                            mod_id,
+                            station_id,
+                            station_name,
+                            f"{mod_name} {description.name}",
+                            description,
+                        )
+                    )
 
     group_metrics = [("station", STATION_METRICS)]
     module_types = {
@@ -128,48 +151,57 @@ class NetatmoMetricSensor(CoordinatorEntity, SensorEntity):
     _attr_attribution = ATTRIBUTION
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator, entry_id: str, scope: str, parent_id: str, parent_name: str, description: NetatmoMetricDescription) -> None:
+    def __init__(
+        self,
+        coordinator,
+        entry_id: str,
+        scope: str,
+        source_id: str,
+        device_id: str,
+        device_name: str,
+        entity_name: str,
+        description: NetatmoMetricDescription,
+    ) -> None:
         super().__init__(coordinator)
         self._scope = scope
-        self._parent_id = parent_id
-        self._parent_name = parent_name
+        self._source_id = source_id
+        self._device_id = device_id
+        self._device_name = device_name
         self.entity_description = description
-        self._attr_unique_id = f"{entry_id}_{scope}_{parent_id}_{description.key}".lower()
+        self._attr_unique_id = f"{entry_id}_{scope}_{source_id}_{description.key}".lower()
+        self._attr_name = entity_name
 
     @property
     def device_info(self) -> DeviceInfo:
         return DeviceInfo(
-            identifiers={(DOMAIN, self._parent_id)},
-            name=self._parent_name,
+            identifiers={(DOMAIN, self._device_id)},
+            name=self._device_name,
             manufacturer="Netatmo",
         )
 
+    def _source(self) -> dict:
+        data = self.coordinator.data or {}
+        if self._scope == "station":
+            return data.get("stations", {}).get(self._source_id) or {}
+        return data.get("modules", {}).get(self._source_id) or {}
+
     @property
     def native_value(self) -> Any:
-        data = self.coordinator.data
-        if self._scope == "station":
-            parent = data.get("stations", {}).get(self._parent_id) or {}
-        else:
-            parent = data.get("modules", {}).get(self._parent_id) or {}
-        return (parent.get("dashboard_data") or {}).get(self.entity_description.source_key)
+        return (self._source().get("dashboard_data") or {}).get(self.entity_description.source_key)
 
     @property
     def available(self) -> bool:
         if not super().available:
             return False
-        data = self.coordinator.data or {}
-        if self._scope == "station":
-            parent = data.get("stations", {}).get(self._parent_id) or {}
-        else:
-            parent = data.get("modules", {}).get(self._parent_id) or {}
-        return bool(parent.get("reachable", True))
+        return bool(self._source().get("reachable", True))
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         return {
             "source": "cloud_weather_sensors_api",
             "scope": self._scope,
-            "parent_id": self._parent_id,
+            "source_id": self._source_id,
+            "station_id": self._device_id,
         }
 
 
